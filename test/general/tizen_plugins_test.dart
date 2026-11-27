@@ -647,6 +647,36 @@ type = staticLib
     ProcessManager: () => FakeProcessManager.any(),
   }, testOn: 'posix');
 
+  testUsingContext('Lists plugins in dependency order', () async {
+    await validatesComputeTransitiveDependencies(<Package>[
+      (
+        name: 'my_app',
+        pluginType: PluginType.none,
+        dependencies: <String>['plugin_b', 'plugin_a'],
+        devDependencies: <String>[],
+      ),
+      (
+        name: 'plugin_a',
+        pluginType: PluginType.native,
+        dependencies: <String>['plugin_b'],
+        devDependencies: <String>[],
+      ),
+      (
+        name: 'plugin_b',
+        pluginType: PluginType.native,
+        dependencies: <String>[],
+        devDependencies: <String>[],
+      ),
+    ]);
+    project = FlutterProject.fromDirectoryTest(fileSystem.currentDirectory);
+
+    final List<TizenPlugin> plugins = await findTizenPlugins(project);
+    expect(plugins.map((TizenPlugin p) => p.name), <String>['plugin_b', 'plugin_a']);
+  }, overrides: <Type, Generator>{
+    FileSystem: () => fileSystem,
+    ProcessManager: () => FakeProcessManager.any(),
+  }, testOn: 'posix');
+
   TizenPlugin pluginFromYaml(String yaml) => TizenPlugin.fromYaml(
         'some_plugin',
         fileSystem.directory('/some_plugin/tizen'),
