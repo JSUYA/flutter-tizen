@@ -224,6 +224,24 @@ void main() {
     ProcessManager: () => processManager,
   });
 
+  testWithoutContext('test hook selection uses the original entrypoint', () {
+    final Directory project = fileSystem.directory('/project');
+    final Environment environment = createEnvironment(project, 'release', 'android-arm64');
+    environment.defines[kTargetFile] = 'tizen/flutter/generated_main.dart';
+    for (final target in <String>[
+      'integration_test/a.dart',
+      '/project/test_driver/a.dart',
+      'lib/../test/a.dart'
+    ]) {
+      environment.defines[kTizenOriginalTargetFile] = target;
+      expect(isTizenTestTarget(environment), isTrue);
+    }
+    for (final target in <String>['lib/a.dart', '../external/test/a.dart']) {
+      environment.defines[kTizenOriginalTargetFile] = target;
+      expect(isTizenTestTarget(environment), isFalse);
+    }
+  });
+
   testUsingContext('Install flattens code assets out of the Android layout', () async {
     final Directory projectDir = fileSystem.currentDirectory;
     final File soFile = projectDir.childFile('libmy_asset.so')..writeAsStringSync('so');

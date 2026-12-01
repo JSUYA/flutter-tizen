@@ -186,6 +186,17 @@ class TizenPlugin extends PluginPlatform implements NativeOrDartPlugin {
 mixin DartPluginRegistry on FlutterCommand {
   String? _targetFile;
 
+  /// Build and run commands wrap the app entrypoint, while integration tests
+  /// can pass their own entrypoint directly to the device.
+  static String originalTargetFile(String path) {
+    final FlutterCommand? command = FlutterCommand.current;
+    return command is DartPluginRegistry && command._targetFile == path
+        ? command._originalTarget
+        : path;
+  }
+
+  String get _originalTarget => super.targetFile;
+
   bool get _usesTargetOption => argParser.options.containsKey('target');
 
   @override

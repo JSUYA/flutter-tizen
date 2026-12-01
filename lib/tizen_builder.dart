@@ -25,8 +25,10 @@ import 'package:flutter_tools/src/globals.dart' as globals;
 import 'package:flutter_tools/src/linux/build_linux.dart';
 import 'package:flutter_tools/src/project.dart';
 
+import 'build_targets/native_assets.dart' show kTizenOriginalTargetFile;
 import 'build_targets/package.dart';
 import 'tizen_build_info.dart';
+import 'tizen_plugins.dart';
 import 'tizen_project.dart';
 import 'tizen_sdk.dart';
 
@@ -77,6 +79,7 @@ class TizenBuilder {
           globals.artifacts!.usesLocalArtifacts ? null : globals.flutterVersion.engineRevision,
       defines: <String, String>{
         kTargetFile: targetFile,
+        kTizenOriginalTargetFile: DartPluginRegistry.originalTargetFile(targetFile),
         // Used by AotElfBase to generate an AOT snapshot.
         kTargetPlatform: targetPlatform,
         ...buildInfo.toBuildSystemEnvironment(),
@@ -208,6 +211,7 @@ class TizenBuilder {
           globals.artifacts!.usesLocalArtifacts ? null : globals.flutterVersion.engineRevision,
       defines: <String, String>{
         kTargetFile: targetFile,
+        kTizenOriginalTargetFile: DartPluginRegistry.originalTargetFile(targetFile),
         kTargetPlatform: targetPlatform,
         ...buildInfo.toBuildSystemEnvironment(),
         kDeviceProfile: tizenBuildInfo.deviceProfile,

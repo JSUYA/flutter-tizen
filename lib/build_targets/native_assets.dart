@@ -375,9 +375,27 @@ FlutterNativeAssetsBuildRunner _createBuildRunner(Environment environment, Build
     environment.logger,
     environment.platform,
     runPackageName,
-    includeDevDependencies: !buildMode.isRelease,
+    includeDevDependencies: !buildMode.isRelease || isTizenTestTarget(environment),
     pubspecPath,
   );
+}
+
+/// The entrypoint passed to Flutter before the Tizen plugin wrapper is generated.
+const kTizenOriginalTargetFile = 'TizenOriginalTargetFile';
+
+@visibleForTesting
+bool isTizenTestTarget(Environment environment) {
+  final String? target =
+      environment.defines[kTizenOriginalTargetFile] ?? environment.defines[kTargetFile];
+  if (target == null) {
+    return false;
+  }
+  final FileSystem fs = environment.fileSystem;
+  final String relative = fs.path.relative(fs.path.join(environment.projectDir.path, target),
+      from: environment.projectDir.path);
+  final List<String> parts = fs.path.split(relative);
+  return parts.isNotEmpty &&
+      const <String>{'test', 'test_driver', 'integration_test'}.contains(parts.first);
 }
 
 void _ensureNativeAssetsFeaturesEnabled(List<String> packagesWithNativeAssets) {
