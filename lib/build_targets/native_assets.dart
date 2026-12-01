@@ -17,6 +17,8 @@ import 'package:flutter_tools/src/features.dart';
 import 'package:flutter_tools/src/globals.dart' as globals;
 import 'package:flutter_tools/src/isolated/native_assets/dart_hook_result.dart';
 import 'package:flutter_tools/src/isolated/native_assets/native_assets.dart';
+import 'package:flutter_tools/src/isolated/native_assets/test/native_assets.dart' as native_assets;
+import 'package:flutter_tools/src/project.dart';
 import 'package:hooks/hooks.dart';
 import 'package:hooks_runner/hooks_runner.dart' as native;
 import 'package:meta/meta.dart';
@@ -356,8 +358,14 @@ FlutterNativeAssetsBuildRunner _createBuildRunner(Environment environment, Build
     packageConfigFile.uri,
   );
   final Uri projectUri = environment.projectDir.uri;
-  final String? runPackageName =
-      packageConfig.packages.where((Package p) => p.root == projectUri).firstOrNull?.name;
+  // Reuse the SDK's package lookup for symlinked projects and workspace members.
+  // ignore: invalid_use_of_visible_for_testing_member
+  final String? runPackageName = native_assets.findRunPackageName(
+    fileSystem: fileSystem,
+    manifestAppName: FlutterProject.fromDirectory(environment.projectDir).manifest.appName,
+    packageConfig: packageConfig,
+    projectUri: projectUri,
+  );
   if (runPackageName == null) {
     throw StateError(
       'Could not determine run package name. '

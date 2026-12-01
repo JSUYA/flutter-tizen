@@ -50,6 +50,42 @@ void main() {
     );
   }
 
+  testUsingContext('Build hooks resolve the project via symlinks or its manifest name', () async {
+    final Directory real = fileSystem.directory('/physical')..createSync();
+    final File config = writePackageConfigFiles(
+      directory: real,
+      mainLibName: 'demo',
+      mainLibRootUri: real.uri.toString(),
+    );
+    fileSystem.link('/alias').createSync(real.path);
+
+    Future<void> buildAt(String path) => const TizenBuildHooks().build(Environment.test(
+          fileSystem.directory(path),
+          packageConfigPath: config.path,
+          defines: <String, String>{kBuildMode: 'debug', kTargetPlatform: 'android-arm64'},
+          fileSystem: fileSystem,
+          logger: logger,
+          artifacts: Artifacts.test(),
+          processManager: processManager,
+        ));
+
+    await buildAt('/alias');
+    fileSystem.file('/copy/pubspec.yaml')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('name: demo');
+    await buildAt('/copy');
+    fileSystem.file('/unrelated/pubspec.yaml')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('name: unrelated');
+    await expectLater(
+        buildAt('/unrelated'),
+        throwsA(isA<StateError>().having((error) => error.message, 'message',
+            contains('Could not determine run package name'))));
+  }, overrides: <Type, Generator>{
+    FileSystem: () => fileSystem,
+    ProcessManager: () => processManager,
+  });
+
   const cases = <String, Architecture>{
     'android-arm': Architecture.arm,
     'android-arm64': Architecture.arm64,
