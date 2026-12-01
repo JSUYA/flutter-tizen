@@ -731,46 +731,20 @@ Future<void> renderTemplateToFile(String template, Object? context, File file) a
 Future<void> _writeAppDepndencyInfo(
   FlutterProject project,
 ) async {
-  YamlMap? packagesFromPubspecLock() {
-    final File pubspec = project.directory.childFile('pubspec.lock');
-    if (!pubspec.existsSync()) {
-      return null;
-    }
-
-    Object? contents;
-    try {
-      contents = loadYaml(pubspec.readAsStringSync());
-    } on YamlException catch (err) {
-      globals.printTrace('Failed to parse packages from pubspec.lock: $err');
-    }
-    if (contents == null || contents is! YamlMap) {
-      return null;
-    }
-    final Object? packages = contents['packages'];
-    if (packages == null || packages is! YamlMap) {
-      return null;
-    }
-    return packages;
-  }
-
   final tizenProject = TizenProject.fromFlutter(project);
   final File appDepsJson = tizenProject.hostAppRoot.childFile('.app.deps.json');
   final List<TizenPlugin> plugins = await findTizenPlugins(project);
-  final pluginInfo = <Map<String, Object>>[];
-  final YamlMap? packages = packagesFromPubspecLock();
-  for (final plugin in plugins) {
-    var version = '';
-    if (packages != null && packages.containsKey(plugin.name)) {
-      final package = packages[plugin.name] as YamlMap;
-      if (package.containsKey('version')) {
-        version = package['version'] as String;
-      }
-    }
-    pluginInfo.add(<String, Object>{
-      'name': plugin.name,
-      'version': version,
-    });
-  }
+  // The resolved graph includes workspace members, which pub omits from the lockfile.
+  final File graphFile = project.packageConfig.parent.childFile('package_graph.json');
+  final graph = jsonDecode(graphFile.readAsStringSync()) as Map<String, Object?>;
+  final versions = <String, String>{
+    for (final package in (graph['packages']! as List<Object?>).whereType<Map<String, Object?>>())
+      if (package case {'name': final String name, 'version': final String version}) name: version,
+  };
+  final pluginInfo = <Map<String, Object>>[
+    for (final plugin in plugins)
+      <String, Object>{'name': plugin.name, 'version': versions[plugin.name] ?? ''},
+  ];
 
   final Map<String, Object?> result = <String, Object>{};
   result['info'] = 'This is a generated file; do not edit or check into version control.';
