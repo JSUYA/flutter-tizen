@@ -102,6 +102,8 @@ void main() {
         '--recorded-uses=$build/recorded_uses.json',
         'file:///lib/main.dart',
       ],
+      onRun: (_) =>
+          environment.buildDir.childFile('recorded_uses.json').createSync(recursive: true),
       stdout: 'result abc\nabc\nabc $build/app.dill 0\n',
     ));
 
