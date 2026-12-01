@@ -6,10 +6,12 @@ import 'package:args/command_runner.dart';
 import 'package:flutter_tizen/commands/precache.dart';
 import 'package:flutter_tizen/tizen_cache.dart';
 import 'package:flutter_tools/src/base/logger.dart';
+import 'package:flutter_tools/src/base/os.dart';
 import 'package:flutter_tools/src/base/platform.dart';
 import 'package:flutter_tools/src/cache.dart';
 import 'package:test/fake.dart';
 
+import '../src/common.dart';
 import '../src/context.dart';
 import '../src/fakes.dart';
 import '../src/test_flutter_command_runner.dart';
@@ -22,7 +24,7 @@ void main() {
     cache = _FakeCache();
     command = TizenPrecacheCommand(
       cache: cache,
-      platform: FakePlatform(),
+      platform: FakePlatform(operatingSystem: 'macos'),
       logger: BufferLogger.test(),
       featureFlags: TestFeatureFlags(),
     );
@@ -46,6 +48,26 @@ void main() {
     );
   });
 
+  for (final host in <HostPlatform>[HostPlatform.darwin_x64, HostPlatform.darwin_arm64]) {
+    testUsingContext('Tizen-only precache applies ${host.platformName} before updating', () async {
+      final CommandRunner<void> runner = createTestCommandRunner(command);
+      await runner.run(<String>['precache', '--tizen', '--host-arch=${host.platformName}']);
+      expect(cache.hostAtUpdate, host);
+    });
+  }
+
+  testUsingContext('rejects an unavailable Linux host before downloading', () async {
+    final CommandRunner<void> runner = createTestCommandRunner(TizenPrecacheCommand(
+      cache: cache,
+      platform: FakePlatform(),
+      logger: BufferLogger.test(),
+      featureFlags: TestFeatureFlags(),
+    ));
+    await expectLater(runner.run(<String>['precache', '--tizen', '--host-arch=arm64']),
+        throwsToolExit(message: 'Unsupported Tizen host architecture'));
+    expect(cache.artifacts, isEmpty);
+  });
+
   testUsingContext('Get Tizen artifacts', () async {
     final CommandRunner<void> runner = createTestCommandRunner(command);
     await runner.run(<String>['precache', '--tizen']);
@@ -67,7 +89,15 @@ void main() {
   });
 }
 
+class _Os extends Fake implements OperatingSystemUtils {
+  @override
+  HostPlatform? hostPlatformOverride;
+}
+
 class _FakeCache extends Fake implements Cache {
+  @override
+  final osUtils = _Os();
+  HostPlatform? hostAtUpdate;
   Set<DevelopmentArtifact> artifacts = <DevelopmentArtifact>{};
   String? engineStamp;
   String? embedderStamp;
@@ -114,6 +144,7 @@ class _FakeCache extends Fake implements Cache {
     Set<DevelopmentArtifact> requiredArtifacts, {
     bool offline = false,
   }) async {
+    hostAtUpdate = osUtils.hostPlatformOverride;
     artifacts.addAll(requiredArtifacts);
   }
 }

@@ -9,7 +9,6 @@ import 'package:flutter_tools/src/base/logger.dart';
 import 'package:flutter_tools/src/base/os.dart' show OperatingSystemUtils;
 import 'package:flutter_tools/src/base/platform.dart';
 import 'package:flutter_tools/src/base/process.dart';
-import 'package:flutter_tools/src/build_info.dart';
 import 'package:flutter_tools/src/cache.dart';
 import 'package:flutter_tools/src/dart/pub.dart';
 import 'package:flutter_tools/src/features.dart';
@@ -326,7 +325,7 @@ class TizenEngineArtifacts extends TizenCachedArtifacts {
       if (_platform.isWindows)
         ..._binaryDirsForHostPlatform('windows-x64')
       else if (_platform.isMacOS)
-        ..._binaryDirsForHostPlatform('darwin-${getCurrentHostPlatform().platformName}')
+        ..._binaryDirsForHostPlatform('darwin-${cache.osUtils.hostPlatform.platformName}')
       else if (_platform.isLinux)
         ..._binaryDirsForHostPlatform('linux-x64'),
     ];

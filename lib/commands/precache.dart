@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'package:flutter_tools/src/base/common.dart';
+import 'package:flutter_tools/src/base/os.dart';
 import 'package:flutter_tools/src/base/platform.dart';
 import 'package:flutter_tools/src/cache.dart';
 import 'package:flutter_tools/src/commands/precache.dart';
@@ -42,12 +44,27 @@ class TizenPrecacheCommand extends PrecacheCommand {
     final bool includeTizen = boolArg('tizen');
     final bool includeDefaults = !includeTizen && !_includeOtherPlatforms;
 
+    final bool updateTizen = includeAllPlatforms || includeDefaults || includeTizen;
+    final String? hostArch = stringArg('host-arch');
+    if (updateTizen && hostArch != null) {
+      final HostPlatform? overridePlatform = HostPlatform.fromOsAndArch(
+        _platform.operatingSystem,
+        hostArch,
+      );
+      if (overridePlatform == null || (!_platform.isMacOS && hostArch != 'x64')) {
+        throwToolExit(
+          'Unsupported Tizen host architecture "$hostArch" for OS "${_platform.operatingSystem}"',
+        );
+      }
+      _cache.osUtils.hostPlatformOverride = overridePlatform;
+    }
+
     // Re-lock the cache.
     if (_platform.environment['FLUTTER_ALREADY_LOCKED'] != 'true') {
       await _cache.lock();
     }
 
-    if (includeAllPlatforms || includeDefaults || includeTizen) {
+    if (updateTizen) {
       if (boolArg('force')) {
         _cache.setStampFor(kTizenEngineStampName, '');
         _cache.setStampFor(kTizenEmbedderStampName, '');
