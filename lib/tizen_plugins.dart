@@ -22,7 +22,6 @@ import 'package:flutter_tools/src/dart/package_map.dart';
 import 'package:flutter_tools/src/dart/pub.dart';
 import 'package:flutter_tools/src/flutter_plugins.dart';
 import 'package:flutter_tools/src/globals.dart' as globals;
-import 'package:flutter_tools/src/package_graph.dart';
 import 'package:flutter_tools/src/platform_plugins.dart';
 import 'package:flutter_tools/src/plugins.dart';
 import 'package:flutter_tools/src/project.dart';
@@ -437,16 +436,15 @@ Future<void> _ensurePluginsReadyForTizenTooling(FlutterProject project) async {
 Future<void> injectTizenPlugins(FlutterProject project) async {
   final tizenProject = TizenProject.fromFlutter(project);
   if (tizenProject.existsSync()) {
-    List<TizenPlugin> cppPlugins = await findTizenPlugins(project, cppOnly: true);
-    List<TizenPlugin> dotnetPlugins = await findTizenPlugins(project, dotnetOnly: true);
-    if (FlutterCommand.current?.getBuildMode().isRelease ?? false) {
-      cppPlugins = cppPlugins.where((TizenPlugin p) => !p.isDevDependency).toList();
-      dotnetPlugins = dotnetPlugins.where((TizenPlugin p) => !p.isDevDependency).toList();
-    }
+    final bool release = FlutterCommand.current?.getBuildMode().isRelease ?? false;
+    final List<TizenPlugin> nativePlugins = (await findTizenPlugins(project))
+        .where((plugin) => plugin.hasMethodChannel() && !(release && plugin.isDevDependency))
+        .toList();
     await _writeAppDepndencyInfo(project);
-    await _writeTizenPluginRegistrant(tizenProject, cppPlugins, dotnetPlugins);
+    await _writeTizenPluginRegistrant(tizenProject, nativePlugins);
     if (tizenProject.isDotnet) {
-      await _writeIntermediateDotnetFiles(tizenProject, dotnetPlugins);
+      await _writeIntermediateDotnetFiles(
+          tizenProject, nativePlugins.where((plugin) => plugin.isDotnet()).toList());
     }
   }
 }
@@ -472,7 +470,6 @@ Future<void> _informAvailableTizenPlugins(FlutterProject project) async {
   }
 }
 
-/// Source: [findPlugins] in `flutter_plugins.dart`
 Future<List<TizenPlugin>> findTizenPlugins(
   FlutterProject project, {
   bool dartOnly = false,
@@ -482,32 +479,12 @@ Future<List<TizenPlugin>> findTizenPlugins(
 }) async {
   final plugins = <TizenPlugin>[];
   final FileSystem fs = project.directory.fileSystem;
-  final PackageConfig packageConfig = await loadPackageConfigWithLogging(
-    findPackageConfigFileOrDefault(project.directory),
-    logger: globals.logger,
-    throwOnError: throwOnError,
-  );
-
-  final List<Dependency> transitiveDependencies = computeTransitiveDependencies(
-    project,
-    packageConfig,
-  );
-
-  for (final dependency in transitiveDependencies) {
-    final String packageName = dependency.name;
-    final Package? package = packageConfig[packageName];
-    if (package == null) {
-      if (throwOnError) {
-        throwToolExit('Could not locate package:$packageName. Try running `flutter pub get`');
-      } else {
-        globals.logger.printTrace('Could not locate package:$packageName');
-        continue;
-      }
-    }
+  for (final Plugin upstreamPlugin
+      in await findPlugins(project, logger: globals.logger, throwOnError: throwOnError)) {
     final TizenPlugin? plugin = await _pluginFromPackage(
-      packageName,
-      dependency.rootUri,
-      isDevDependency: dependency.isExclusiveDevDependency,
+      upstreamPlugin.name,
+      fs.directory(upstreamPlugin.path).uri,
+      isDevDependency: upstreamPlugin.isDevDependency,
       fileSystem: fs,
     );
     if (plugin == null) {
@@ -618,14 +595,16 @@ internal class GeneratedPluginRegistrant
   {{/cppPlugins}}
     public static void RegisterPlugins(IPluginRegistry registry)
     {
-      {{#cppPlugins}}
+      {{#nativePlugins}}
+      {{^isDotnet}}
         {{pluginClass}}RegisterWithRegistrar(
             registry.GetRegistrarForPlugin("{{pluginClass}}"));
-      {{/cppPlugins}}
-      {{#dotnetPlugins}}
+      {{/isDotnet}}
+      {{#isDotnet}}
         DotnetPluginRegistry.Instance.AddPlugin(
             new global::{{namespace}}.{{pluginClass}}());
-      {{/dotnetPlugins}}
+      {{/isDotnet}}
+      {{/nativePlugins}}
     }
 }
 ''';
@@ -633,12 +612,15 @@ internal class GeneratedPluginRegistrant
 /// See: [writeWindowsPluginFiles] in `flutter_plugins.dart`
 Future<void> _writeTizenPluginRegistrant(
   TizenProject project,
-  List<TizenPlugin> cppPlugins,
-  List<TizenPlugin> dotnetPlugins,
+  List<TizenPlugin> nativePlugins,
 ) async {
   final context = <String, Object>{
-    'cppPlugins': cppPlugins.map((TizenPlugin plugin) => plugin.toMap()),
-    'dotnetPlugins': dotnetPlugins.map((TizenPlugin plugin) => plugin.toMap()),
+    'cppPlugins':
+        nativePlugins.where((plugin) => !plugin.isDotnet()).map((plugin) => plugin.toMap()),
+    'nativePlugins': nativePlugins.map((plugin) => <String, Object?>{
+          ...plugin.toMap(),
+          'isDotnet': plugin.isDotnet(),
+        }),
   };
 
   if (project.isDotnet) {

@@ -647,6 +647,47 @@ type = staticLib
     ProcessManager: () => FakeProcessManager.any(),
   }, testOn: 'posix');
 
+  testUsingContext('Lists plugins in dependency order', () async {
+    await validatesComputeTransitiveDependencies(<Package>[
+      (
+        name: 'my_app',
+        pluginType: PluginType.none,
+        dependencies: <String>['plugin_b', 'plugin_a'],
+        devDependencies: <String>[],
+      ),
+      (
+        name: 'plugin_a',
+        pluginType: PluginType.native,
+        dependencies: <String>['plugin_b'],
+        devDependencies: <String>[],
+      ),
+      (
+        name: 'plugin_b',
+        pluginType: PluginType.dotnet,
+        dependencies: <String>[],
+        devDependencies: <String>[],
+      ),
+    ]);
+    project = FlutterProject.fromDirectoryTest(fileSystem.currentDirectory);
+
+    fileSystem.file('tizen/Runner.csproj').createSync(recursive: true);
+    fileSystem.file('plugin_a/tizen/project_def.prop')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('APPNAME = plugin_a');
+    final List<TizenPlugin> plugins = await findTizenPlugins(project);
+    expect(plugins.map((TizenPlugin p) => p.name), <String>['plugin_b', 'plugin_a']);
+    await injectTizenPlugins(project);
+    final String registrant =
+        fileSystem.file('tizen/flutter/GeneratedPluginRegistrant.cs').readAsStringSync();
+    expect(
+        registrant,
+        contains(RegExp(r'new global::PluginB.PluginB\(\).*PluginARegisterWithRegistrar',
+            dotAll: true)));
+  }, overrides: <Type, Generator>{
+    FileSystem: () => fileSystem,
+    ProcessManager: () => FakeProcessManager.any(),
+  }, testOn: 'posix');
+
   TizenPlugin pluginFromYaml(String yaml) => TizenPlugin.fromYaml(
         'some_plugin',
         fileSystem.directory('/some_plugin/tizen'),
