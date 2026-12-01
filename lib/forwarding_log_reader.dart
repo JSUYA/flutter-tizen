@@ -103,13 +103,34 @@ class ForwardingLogReader extends DeviceLogReader {
 
   Future<Socket?> _connectAndListen() async {
     globals.printTrace('Connecting to localhost:$hostPort...');
-    Socket? socket = await _socketFactory('localhost', hostPort);
+    final Socket connection = await _socketFactory('localhost', hostPort);
+    if (_linesController.isClosed) {
+      connection.destroy();
+      return null;
+    }
+    _socket = connection;
+    Socket? socket = connection;
 
     const decoder = Utf8Decoder(allowMalformed: true);
     final completer = Completer<void>();
 
-    socket.listen(
+    void handleDisconnect() {
+      if (!completer.isCompleted) {
+        socket?.destroy();
+        socket = null;
+        completer.complete();
+      } else if (socket != null) {
+        // End VM service discovery if the app exits before publishing its URI.
+        _linesController.close();
+      }
+    }
+
+    connection.listen(
       (Uint8List data) {
+        if (_linesController.isClosed) {
+          connection.destroy();
+          return;
+        }
         String response = decoder.convert(data).trim();
         if (!completer.isCompleted) {
           if (response.startsWith('ACCEPTED')) {
@@ -134,19 +155,9 @@ class ForwardingLogReader extends DeviceLogReader {
         globals.printError(
           'An error occurred while reading from socket: $error',
         );
-        if (!completer.isCompleted) {
-          socket?.destroy();
-          socket = null;
-          completer.complete();
-        }
+        handleDisconnect();
       },
-      onDone: () {
-        if (!completer.isCompleted) {
-          socket?.destroy();
-          socket = null;
-          completer.complete();
-        }
-      },
+      onDone: handleDisconnect,
       cancelOnError: true,
     );
 
@@ -170,7 +181,7 @@ class ForwardingLogReader extends DeviceLogReader {
 
     var attempts = 0;
     try {
-      while (true) {
+      while (!_linesController.isClosed) {
         attempts += 1;
         _socket = await _connectAndListen();
         if (_socket != null) {

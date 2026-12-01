@@ -61,7 +61,7 @@ class TizenDevice extends Device {
   final ProcessUtils _processUtils;
 
   Map<String, String>? _capabilities;
-  DeviceLogReader? _logReader;
+  Future<DeviceLogReader>? _logReader;
   DevicePortForwarder? _portForwarder;
 
   List<String> _sdbCommand(List<String> args) {
@@ -532,13 +532,13 @@ class TizenDevice extends Device {
     ApplicationPackage? app,
     bool includePastLogs = false,
   }) async {
-    return _logReader ??= await ForwardingLogReader.createLogReader(this);
+    return _logReader ??= ForwardingLogReader.createLogReader(this);
   }
 
   @visibleForTesting
   // ignore: use_setters_to_change_properties
   void setLogReader(DeviceLogReader logReader) {
-    _logReader = logReader;
+    _logReader = Future<DeviceLogReader>.value(logReader);
   }
 
   @override
@@ -577,7 +577,9 @@ class TizenDevice extends Device {
   /// Source: [AndroidDevice.dispose] in `android_device.dart`
   @override
   Future<void> dispose() async {
-    _logReader?.dispose();
+    final Future<DeviceLogReader>? reader = _logReader;
+    _logReader = null;
+    (await reader)?.dispose();
     await _portForwarder?.dispose();
   }
 

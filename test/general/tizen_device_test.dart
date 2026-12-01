@@ -54,6 +54,17 @@ void main() {
     logger = BufferLogger.test();
   });
 
+  testUsingContext('integration tests get a new log reader after device disposal', () async {
+    final TizenDevice device = _createTizenDevice();
+    device.portForwarder = const NoOpDevicePortForwarder();
+    final DeviceLogReader first = await device.getLogReader();
+    final Future<void> closed = first.logLines.drain<void>();
+    await device.dispose();
+    await closed;
+    expect(await device.getLogReader(), isNot(same(first)));
+    await device.dispose();
+  });
+
   testWithoutContext('TizenDevice.startApp succeeds in debug mode', () async {
     final TizenDevice device = _createTizenDevice(
       processManager: processManager,

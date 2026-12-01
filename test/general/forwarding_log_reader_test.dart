@@ -31,10 +31,10 @@ void main() {
       device,
       socketFactory: (String host, int port) async => _FakeWorkingSocket('Message'),
     );
+    final Future<List<String>> lines = logReader.logLines.toList();
     await logReader.start();
 
-    expect(logReader.hostPort, isNotNull);
-    expect(await logReader.logLines.first, equals('Message'));
+    expect(await lines, <String>['Message']);
   });
 
   testUsingContext('The device logger is unresponsive', () async {
