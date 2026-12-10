@@ -21,11 +21,7 @@ bool FlutterApp::OnCreate() {
     return false;
   }
 
-  if (engine_->GetArguments().IsFlutterGpuEnabled() &&
-      !engine_->GetArguments().IsImpellerEnabled()) {
-    TizenLog::Error(
-        "flutter_gpu requires Impeller. Enable Impeller using the "
-        "--enable-impeller flag.");
+  if (!engine_->ValidateArguments()) {
     return false;
   }
 

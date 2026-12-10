@@ -106,6 +106,12 @@ class FlutterEngine : public flutter::PluginRegistry {
   FlutterDesktopPluginRegistrarRef GetRegistrarForPlugin(
       const std::string& plugin_name) override;
 
+  // Returns the binary messenger associated with this engine.
+  FlutterDesktopMessengerRef GetMessenger() const;
+
+  // Validates engine arguments before launching a view.
+  bool ValidateArguments() const;
+
   // The engine arguments instance containing parsed arguments and metadata
   // flags.
   const FlutterEngineArguments& GetArguments() const {

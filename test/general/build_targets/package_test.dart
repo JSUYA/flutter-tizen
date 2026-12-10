@@ -427,6 +427,8 @@ type = app
       final Directory libDir = projectDir.childDirectory('tizen/flutter/ephemeral/lib');
       expect(libDir.childFile('libflutter_tizen_common.so'), exists);
       expect(libDir.childFile('libflutter_tizen_common_tcore.so'), isNot(exists));
+      expect(libDir.childFile('libflutter_tizen_dali.so'), exists);
+      expect(libDir.childFile('libflutter_tizen_dali_tcore.so'), isNot(exists));
     }, overrides: <Type, Generator>{
       FileSystem: () => fileSystem,
       ProcessManager: () => processManager,
@@ -648,6 +650,7 @@ void _installFakeEngineArtifacts(Directory engineArtifactDir) {
   for (final file in <String>[
     'tizen-arm/6.0/libflutter_tizen_common.so',
     'tizen-arm/11.0/libflutter_tizen_common_tcore.so',
+    'tizen-arm/11.0/libflutter_tizen_dali_tcore.so',
     'tizen-arm-debug/icudtl.dat',
     'tizen-arm-release/icudtl.dat',
   ]) {

@@ -8,6 +8,8 @@
 
 #include <algorithm>
 
+#include "tizen_log.h"
+
 std::unique_ptr<FlutterEngine> FlutterEngine::Create(
     const std::string& dart_entrypoint,
     const std::vector<std::string>& dart_entrypoint_args,
@@ -22,10 +24,9 @@ std::unique_ptr<FlutterEngine> FlutterEngine::Create(
     const std::string& aot_library_path, const std::string& dart_entrypoint,
     const std::vector<std::string>& dart_entrypoint_args,
     FlutterDesktopUIThreadPolicy ui_thread_policy) {
-  FlutterEngine* engine =
-      new FlutterEngine(assets_path, icu_data_path, aot_library_path,
-                        dart_entrypoint, dart_entrypoint_args,
-                        ui_thread_policy);
+  FlutterEngine* engine = new FlutterEngine(
+      assets_path, icu_data_path, aot_library_path, dart_entrypoint,
+      dart_entrypoint_args, ui_thread_policy);
   if (engine->engine_) {
     return std::unique_ptr<FlutterEngine>(engine);
   } else {
@@ -137,4 +138,19 @@ FlutterDesktopPluginRegistrarRef FlutterEngine::GetRegistrarForPlugin(
     return FlutterDesktopEngineGetPluginRegistrar(engine_, plugin_name.c_str());
   }
   return nullptr;
+}
+
+FlutterDesktopMessengerRef FlutterEngine::GetMessenger() const {
+  return engine_ ? FlutterDesktopEngineGetMessenger(engine_) : nullptr;
+}
+
+bool FlutterEngine::ValidateArguments() const {
+  if (engine_arguments_->IsFlutterGpuEnabled() &&
+      !engine_arguments_->IsImpellerEnabled()) {
+    TizenLog::Error(
+        "flutter_gpu requires Impeller. Enable Impeller using the "
+        "--enable-impeller flag.");
+    return false;
+  }
+  return true;
 }

@@ -52,6 +52,17 @@ abstract class TizenPackage extends Target {
         else
           ReleaseTizenApplication(buildInfo),
       ];
+
+  /// Copies the lazy-loaded DALi backend library alongside the embedder under
+  /// its SONAME (`libflutter_tizen_dali.so`) when available for the target API.
+  @protected
+  void copyDaliEmbedderIfExists(File embedder, Directory libDir) {
+    final suffix = embedder.basename.endsWith('_tcore.so') ? '_tcore.so' : '.so';
+    final File daliEmbedder = embedder.parent.childFile('libflutter_tizen_dali$suffix');
+    if (daliEmbedder.existsSync()) {
+      daliEmbedder.copySync(libDir.childFile(getEmbedderSoname(daliEmbedder)).path);
+    }
+  }
 }
 
 class DotnetTpk extends TizenPackage {
@@ -114,6 +125,7 @@ class DotnetTpk extends TizenPackage {
     // The embedder so name is statically defined in C# code and cannot be
     // provided at runtime, so the file name must be a constant.
     embedder.copySync(libDir.childFile('libflutter_tizen.so').path);
+    copyDaliEmbedderIfExists(embedder, libDir);
     icuData.copySync(resDir.childFile(icuData.basename).path);
     appDepsJson
         .copySync(resDir.childDirectory('flutter_assets').childFile(appDepsJson.basename).path);
@@ -333,6 +345,7 @@ class NativeTpk extends TizenPackage {
 
     engineBinary.copySync(libDir.childFile(engineBinary.basename).path);
     embedder.copySync(libDir.childFile(embedderSoname).path);
+    copyDaliEmbedderIfExists(embedder, libDir);
     icuData.copySync(resDir.childFile(icuData.basename).path);
     appDepsJson
         .copySync(resDir.childDirectory('flutter_assets').childFile(appDepsJson.basename).path);
@@ -442,6 +455,13 @@ class NativeTpk extends TizenPackage {
       '-L${libDir.path.toPosixPath()}',
       '-l${getLibNameForFileName(embedderSoname)}',
       for (final String lib in embeddingDependencies) '-l$lib',
+      if (usesTizenCoreEmbedder(apiVersion)) ...<String>[
+        '"-Wl,--as-needed"',
+        '-ldali2-ui-foundation',
+        '-ldali2-adaptor',
+        '-ldali2-core',
+        '"-Wl,--no-as-needed"',
+      ],
       '-I${tizenProject.managedDirectory.path.toPosixPath()}',
       '-I${pluginsDir.childDirectory('include').path.toPosixPath()}',
       for (final String lib in pluginLibs) '-l$lib',
@@ -559,6 +579,7 @@ class DotnetModule extends TizenPackage {
     // The embedder so name is statically defined in C# code and cannot be
     // provided at runtime, so the file name must be a constant.
     embedder.copySync(libDir.childFile('libflutter_tizen.so').path);
+    copyDaliEmbedderIfExists(embedder, libDir);
     icuData.copySync(resDir.childFile(icuData.basename).path);
 
     if (buildMode.isPrecompiled) {
@@ -641,6 +662,7 @@ class NativeModule extends TizenPackage {
 
     engineBinary.copySync(libDir.childFile(engineBinary.basename).path);
     embedder.copySync(libDir.childFile(getEmbedderSoname(embedder)).path);
+    copyDaliEmbedderIfExists(embedder, libDir);
     icuData.copySync(resDir.childFile(icuData.basename).path);
 
     if (buildMode.isPrecompiled) {
