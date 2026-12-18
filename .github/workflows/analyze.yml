@@ -17,11 +17,13 @@ jobs:
           cd flutter
           git checkout $(cat ../bin/internal/flutter.version)
       - name: Install pub dependencies
-        run: flutter/bin/flutter pub get
+        run: |
+          flutter/bin/flutter pub get
+          flutter/bin/dart pub get -C packages/flutter_tizen_tools
       - name: Verify formatting
-        run: flutter/bin/dart format --output=none --set-exit-if-changed lib test packages
+        run: flutter/bin/dart format --output=none --set-exit-if-changed lib test tool packages
       - name: Analyze project source
-        run: flutter/bin/dart analyze --fatal-infos lib test
+        run: flutter/bin/dart analyze --fatal-infos lib test tool packages/flutter_tizen_tools
 
   csharp:
     runs-on: ubuntu-22.04

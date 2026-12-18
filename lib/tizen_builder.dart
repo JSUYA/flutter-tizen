@@ -68,7 +68,7 @@ class TizenBuilder {
 
     final environment = Environment(
       projectDir: project.directory,
-      packageConfigPath: findPackageConfigFileOrDefault(project.directory).path,
+      packageConfigPath: buildInfo.packageConfigPath,
       outputDir: outputDir,
       buildDir: project.dartTool.childDirectory('flutter_build'),
       cacheDir: globals.cache.getRoot(),

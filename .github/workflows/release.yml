@@ -23,6 +23,7 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         run: |
           for package in $(find packages/* -maxdepth 0 -type d); do
+            grep -qx 'publish_to: none' "$package/pubspec.yaml" && continue
             flutter pub publish --dry-run -C $package
           done
       - name: Try publish
@@ -30,6 +31,7 @@ jobs:
         timeout-minutes: 2
         run: |
           for package in $(find packages/* -maxdepth 0 -type d); do
+            grep -qx 'publish_to: none' "$package/pubspec.yaml" && continue
             flutter pub publish -f -C $package || true
           done
 

@@ -44,7 +44,7 @@ class TizenKernelSnapshotProgram extends KernelSnapshot {
     final buildMode = BuildMode.fromCliName(buildModeEnvironment);
     final String targetFile =
         environment.defines[kTargetFile] ?? environment.fileSystem.path.join('lib', 'main.dart');
-    final File packagesFile = findPackageConfigFileOrDefault(environment.projectDir);
+    final File packagesFile = environment.fileSystem.file(environment.packageConfigPath).absolute;
     final String targetFileAbsolute = environment.fileSystem.file(targetFile).absolute.path;
     // everything besides 'false' is considered to be enabled.
     final trackWidgetCreation = environment.defines[kTrackWidgetCreation] != 'false';

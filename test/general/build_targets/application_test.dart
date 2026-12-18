@@ -66,16 +66,19 @@ void main() {
     ProcessManager: () => processManager,
   });
 
-  testUsingContext('TizenKernelSnapshotProgram passes --recorded-uses on release builds', () async {
+  testUsingContext('TizenKernelSnapshotProgram honors the package config and records release uses',
+      () async {
+    const config = '/.dart_tool/package_config.tizen.json';
     final environment = Environment.test(
       fileSystem.currentDirectory,
+      packageConfigPath: config,
       defines: <String, String>{kBuildMode: 'release'},
       fileSystem: fileSystem,
       logger: logger,
       artifacts: artifacts,
       processManager: processManager,
     );
-    fileSystem.file('.dart_tool/package_config.json')
+    fileSystem.file(config)
       ..createSync(recursive: true)
       ..writeAsStringSync('{"configVersion": 2, "packages":[]}');
     final String build = environment.buildDir.path;
@@ -93,7 +96,7 @@ void main() {
         '--target-os',
         'linux',
         '--packages',
-        '/.dart_tool/package_config.json',
+        config,
         '--output-dill',
         '$build/app.dill',
         '--depfile',

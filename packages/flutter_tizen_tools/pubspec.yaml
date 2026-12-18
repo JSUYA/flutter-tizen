@@ -1,0 +1,22 @@
+name: flutter_tizen_tools
+description: Project-scoped Tizen tool extension for Flutter.
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  # The extension API in flutter/flutter#194774 is not published yet.
+  flutter_tools_core:
+    git:
+      url: https://github.com/bkonyi/flutter.git
+      ref: 1d778a456c1693c5cc4a891c0e4bbd2285364876
+      path: packages/flutter_tools/packages/flutter_tools_core
+  flutter_tools_extension:
+    git:
+      url: https://github.com/bkonyi/flutter.git
+      ref: 1d778a456c1693c5cc4a891c0e4bbd2285364876
+      path: packages/flutter_tools/packages/flutter_tools_extension
+
+dev_dependencies:
+  test: ^1.32.0

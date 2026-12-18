@@ -398,6 +398,34 @@ void RegisterPlugins(flutter::PluginRegistry *registry) {
     ProcessManager: () => FakeProcessManager.any(),
   }, testOn: 'posix');
 
+  testUsingContext('An explicit release build omits native dev plugins without a command',
+      () async {
+    fileSystem.file('tizen/tizen-manifest.xml').createSync(recursive: true);
+    await validatesComputeTransitiveDependencies(<Package>[
+      (
+        name: 'my_app',
+        pluginType: PluginType.none,
+        dependencies: <String>[],
+        devDependencies: <String>['dev_plugin'],
+      ),
+      (
+        name: 'dev_plugin',
+        pluginType: PluginType.native,
+        dependencies: <String>[],
+        devDependencies: <String>[],
+      ),
+    ]);
+    project = FlutterProject.fromDirectoryTest(fileSystem.currentDirectory);
+    final File registrant = fileSystem.file('tizen/flutter/generated_plugin_registrant.h');
+    await injectTizenPlugins(project, buildMode: BuildMode.debug);
+    expect(registrant.readAsStringSync(), contains('DevPluginRegisterWithRegistrar'));
+    await injectTizenPlugins(project, buildMode: BuildMode.release);
+    expect(registrant.readAsStringSync(), isNot(contains('DevPluginRegisterWithRegistrar')));
+  }, overrides: <Type, Generator>{
+    FileSystem: () => fileSystem,
+    ProcessManager: () => FakeProcessManager.any(),
+  }, testOn: 'posix');
+
   testUsingContext('Generates native plugin registrant for C#', () async {
     fileSystem.file('tizen/Runner.csproj').createSync(recursive: true);
     fileSystem.file('tizen/tizen-manifest.xml').createSync(recursive: true);
